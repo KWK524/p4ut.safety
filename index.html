@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>주말 근무 확인</title>
+  <style>
+    :root {
+      --navy-dark: #111D35;
+      --navy-main: #1B2A4A;
+      --navy-accent: #274073;
+      --work-bg: #1B2A4A;
+      --work-text: #FFFFFF;
+      --off-bg: #E2E8F0;
+      --off-text: #64748B;
+      --bg-page: #F1F5F9;
+      --border: #CBD5E1;
+    }
+
+    * { box-sizing: border-box; font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Malgun Gothic', sans-serif; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg-page);
+      color: #1E293B;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 480px;
+      background: #FFFFFF;
+      border-radius: 16px;
+      box-shadow: 0 10px 30px rgba(27, 42, 74, 0.12);
+      overflow: hidden;
+    }
+
+    .header {
+      background: var(--navy-main);
+      color: #FFFFFF;
+      padding: 22px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .header h1 { margin: 0; font-size: 20px; font-weight: 700; }
+    .header .sub { font-size: 13px; color: #CBD5E1; margin-top: 4px; }
+
+    .logout-btn {
+      background: rgba(255, 255, 255, 0.15);
+      color: #FFFFFF;
+      border: none;
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .logout-btn:hover { background: rgba(255, 255, 255, 0.25); }
+
+    .body { padding: 24px; }
+    .hidden { display: none !important; }
+
+    /* 로그인 폼 */
+    .form-group { margin-bottom: 16px; }
+    .form-group label { display: block; font-size: 14px; font-weight: 600; color: var(--navy-main); margin-bottom: 6px; }
+    .form-group input {
+      width: 100%;
+      padding: 12px 14px;
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      font-size: 16px;
+      outline: none;
+    }
+    .form-group input:focus { border-color: var(--navy-main); }
+
+    .btn-primary {
+      width: 100%;
+      padding: 14px;
+      background: var(--navy-main);
+      color: #FFFFFF;
+      border: none;
+      border-radius: 10px;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .btn-primary:hover { background: var(--navy-accent); }
+    .btn-primary:disabled { background: #94A3B8; cursor: not-allowed; }
+
+    /* 알림 배너 */
+    .notice {
+      padding: 12px 14px;
+      border-radius: 10px;
+      font-size: 13px;
+      margin-bottom: 18px;
+      text-align: center;
+      font-weight: 600;
+    }
+    .notice.open { background: #E0E7FF; color: var(--navy-main); }
+    .notice.closed { background: #FEE2E2; color: #B91C1C; }
+
+    /* 2x2 주말 근무 표 */
+    .weekend-table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      border: 1.5px solid var(--navy-main);
+      border-radius: 12px;
+      overflow: hidden;
+      margin-bottom: 20px;
+    }
+    .weekend-table th {
+      width: 50%;
+      background: var(--navy-main);
+      color: #FFFFFF;
+      padding: 14px 10px;
+      font-size: 16px;
+      font-weight: 700;
+      border-right: 1px solid rgba(255,255,255,0.2);
+    }
+    .weekend-table th:last-child { border-right: none; }
+    .weekend-table td {
+      width: 50%;
+      padding: 28px 12px;
+      text-align: center;
+      vertical-align: middle;
+      transition: background 0.25s, color 0.25s;
+      border-right: 1px solid var(--border);
+    }
+    .weekend-table td:last-child { border-right: none; }
+
+    .cell-work { background: #EEF2FF; color: var(--navy-main); }
+    .cell-off { background: #F1F5F9; color: var(--off-text); }
+
+    .status-badge {
+      display: inline-block;
+      padding: 6px 18px;
+      border-radius: 999px;
+      font-size: 18px;
+      font-weight: 800;
+      margin-bottom: 16px;
+      transition: all 0.25s;
+    }
+    .cell-work .status-badge { background: var(--work-bg); color: var(--work-text); }
+    .cell-off .status-badge { background: var(--off-bg); color: var(--off-text); }
+
+    /* 토글 스위치 */
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 60px;
+      height: 32px;
+    }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      inset: 0;
+      background-color: #CBD5E1;
+      transition: 0.25s;
+      border-radius: 32px;
+    }
+    .slider:before {
+      position: absolute;
+      content: "";
+      height: 24px;
+      width: 24px;
+      left: 4px;
+      bottom: 4px;
+      background-color: white;
+      transition: 0.25s;
+      border-radius: 50%;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+    }
+    input:checked + .slider { background-color: var(--navy-main); }
+    input:checked + .slider:before { transform: translateX(28px); }
+    input:disabled + .slider { opacity: 0.5; cursor: not-allowed; }
+
+    /* 관리자 테이블 */
+    .summary-bar {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .summary-box {
+      flex: 1;
+      background: #EEF2FF;
+      border-radius: 10px;
+      padding: 12px;
+      text-align: center;
+    }
+    .summary-box .label { font-size: 12px; color: #475569; }
+    .summary-box .count { font-size: 20px; font-weight: 800; color: var(--navy-main); margin-top: 2px; }
+
+    .admin-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+    .admin-table th {
+      background: var(--navy-main);
+      color: #FFFFFF;
+      padding: 10px 8px;
+    }
+    .admin-table td {
+      padding: 10px 8px;
+      border-bottom: 1px solid var(--border);
+      text-align: center;
+    }
+    .pill {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .pill.work { background: var(--navy-main); color: #FFFFFF; }
+    .pill.off { background: var(--off-bg); color: var(--off-text); }
+
+    .msg { text-align: center; font-size: 14px; margin-top: 12px; min-height: 20px; font-weight: 600; }
+    .msg.err { color: #DC2626; }
+    .msg.ok { color: #059669; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="header">
+      <div>
+        <h1>주말 근무 확인</h1>
+        <div class="sub" id="headerSub">로그인하여 이번 주 근무 여부를 선택하세요</div>
+      </div>
+      <button id="logoutBtn" class="logout-btn hidden" onclick="logout()">로그아웃</button>
+    </div>
+
+    <!-- 1. 로그인 화면 -->
+    <div id="loginView" class="body">
+      <div class="form-group">
+        <label for="inputId">이름 (ID)</label>
+        <input type="text" id="inputId" placeholder="한글 이름 3글자 (예: 홍길동)" autocomplete="off" />
+      </div>
+      <div class="form-group">
+        <label for="inputPw">생년월일 (PW)</label>
+        <input type="password" id="inputPw" placeholder="생년월일 6자리 (예: 900101)" />
+      </div>
+      <button id="loginBtn" class="btn-primary" onclick="handleLogin()">로그인</button>
+      <div id="loginMsg" class="msg err"></div>
+    </div>
+
+    <!-- 2. 직원 화면 -->
+    <div id="userView" class="body hidden">
+      <div id="timeNotice" class="notice"></div>
+
+      <table class="weekend-table">
+        <thead>
+          <tr>
+            <th>토요일 <span id="satDate"></span></th>
+            <th>일요일 <span id="sunDate"></span></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td id="satCell" class="cell-work">
+              <div id="satText" class="status-badge">근무</div><br />
+              <label class="switch">
+                <input type="checkbox" id="satToggle" checked onchange="updateCellUI('sat')" />
+                <span class="slider"></span>
+              </label>
+            </td>
+            <td id="sunCell" class="cell-off">
+              <div id="sunText" class="status-badge">휴무</div><br />
+              <label class="switch">
+                <input type="checkbox" id="sunToggle" onchange="updateCellUI('sun')" />
+                <span class="slider"></span>
+              </label>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+
+      <button id="saveBtn" class="btn-primary" onclick="handleSave()">저장하기</button>
+      <div id="saveMsg" class="msg"></div>
+    </div>
+
+    <!-- 3. 관리자 화면 -->
+    <div id="adminView" class="body hidden">
+      <div class="summary-bar">
+        <div class="summary-box">
+          <div class="label" id="adminSatLabel">토요일 근무</div>
+          <div class="count" id="adminSatCount">0명</div>
+        </div>
+        <div class="summary-box">
+          <div class="label" id="adminSunLabel">일요일 근무</div>
+          <div class="count" id="adminSunCount">0명</div>
+        </div>
+      </div>
+
+      <table class="admin-table">
+        <thead>
+          <tr>
+            <th>이름</th>
+            <th>토요일</th>
+            <th>일요일</th>
+            <th>상태</th>
+          </tr>
+        </thead>
+        <tbody id="adminTableBody"></tbody>
+      </table>
+
+      <button class="btn-primary" style="margin-top: 16px;" onclick="handleLogin(true)">새로고침</button>
+    </div>
+  </div>
+
+  <script>
+    // ★ 여기에 Google Apps Script 웹 앱 URL을 붙여넣으세요 ★
+    const SCRIPT_URL = '여기에_구글_앱스_스크립트_웹앱_URL_입력';
+
+    let currentUser = { id: '', pw: '' };
+
+    // 엔터키 로그인 지원
+    document.getElementById('inputPw').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') handleLogin();
+    });
+
+    async function callApi(payload) {
+      const res = await fetch(SCRIPT_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload)
+      });
+      return await res.json();
+    }
+
+    async function handleLogin(isRefresh = false) {
+      const id = isRefresh ? currentUser.id : document.getElementById('inputId').value.trim();
+      const pw = isRefresh ? currentUser.pw : document.getElementById('inputPw').value.trim();
+      const loginBtn = document.getElementById('loginBtn');
+      const loginMsg = document.getElementById('loginMsg');
+
+      if (!id || !pw) {
+        loginMsg.textContent = '이름과 생년월일을 모두 입력하세요.';
+        return;
+      }
+
+      loginMsg.textContent = '';
+      if (!isRefresh) {
+        loginBtn.disabled = true;
+        loginBtn.textContent = '확인 중...';
+      }
+
+      try {
+        const data = await callApi({ action: 'login', id, pw });
+        if (!data.ok) {
+          loginMsg.textContent = data.message || '로그인 실패';
+          return;
+        }
+
+        currentUser = { id, pw };
+        document.getElementById('loginView').classList.add('hidden');
+        document.getElementById('logoutBtn').classList.remove('hidden');
+
+        if (data.role === 'admin') {
+          renderAdmin(data);
+        } else {
+          renderUser(data);
+        }
+      } catch (err) {
+        loginMsg.textContent = '서버 연결에 실패했습니다. URL 설정을 확인하세요.';
+      } finally {
+        if (!isRefresh) {
+          loginBtn.disabled = false;
+          loginBtn.textContent = '로그인';
+        }
+      }
+    }
+
+    function renderUser(data) {
+      const { name, sat, sun, weekInfo } = data;
+      document.getElementById('headerSub').textContent = `${name}님 환영합니다`;
+      document.getElementById('userView').classList.remove('hidden');
+      document.getElementById('satDate').textContent = `(${weekInfo.satLabel})`;
+      document.getElementById('sunDate').textContent = `(${weekInfo.sunLabel})`;
+
+      const satToggle = document.getElementById('satToggle');
+      const sunToggle = document.getElementById('sunToggle');
+      const saveBtn = document.getElementById('saveBtn');
+      const notice = document.getElementById('timeNotice');
+
+      satToggle.checked = (sat === '근무');
+      sunToggle.checked = (sun === '근무');
+      updateCellUI('sat');
+      updateCellUI('sun');
+
+      if (weekInfo.isOpen) {
+        notice.className = 'notice open';
+        notice.textContent = '입력 가능 (매주 월 06:30 ~ 목 13:00)';
+        satToggle.disabled = false;
+        sunToggle.disabled = false;
+        saveBtn.disabled = false;
+      } else {
+        notice.className = 'notice closed';
+        notice.textContent = '입력 마감 (매주 월 06:30 ~ 목 13:00에만 수정 가능)';
+        satToggle.disabled = true;
+        sunToggle.disabled = true;
+        saveBtn.disabled = true;
+      }
+    }
+
+    function updateCellUI(day) {
+      const isWork = document.getElementById(day + 'Toggle').checked;
+      const cell = document.getElementById(day + 'Cell');
+      const text = document.getElementById(day + 'Text');
+
+      cell.className = isWork ? 'cell-work' : 'cell-off';
+      text.textContent = isWork ? '근무' : '휴무';
+    }
+
+    async function handleSave() {
+      const saveBtn = document.getElementById('saveBtn');
+      const saveMsg = document.getElementById('saveMsg');
+      const sat = document.getElementById('satToggle').checked ? '근무' : '휴무';
+      const sun = document.getElementById('sunToggle').checked ? '근무' : '휴무';
+
+      saveBtn.disabled = true;
+      saveBtn.textContent = '저장 중...';
+      saveMsg.textContent = '';
+
+      try {
+        const data = await callApi({
+          action: 'save',
+          id: currentUser.id,
+          pw: currentUser.pw,
+          sat,
+          sun
+        });
+        saveMsg.className = data.ok ? 'msg ok' : 'msg err';
+        saveMsg.textContent = data.message;
+      } catch (err) {
+        saveMsg.className = 'msg err';
+        saveMsg.textContent = '저장 중 오류가 발생했습니다.';
+      } finally {
+        saveBtn.disabled = false;
+        saveBtn.textContent = '저장하기';
+      }
+    }
+
+    function renderAdmin(data) {
+      const { weekInfo, list } = data;
+      document.getElementById('headerSub').textContent = `관리자 모드 (${weekInfo.satLabel} ~ ${weekInfo.sunLabel})`;
+      document.getElementById('adminView').classList.remove('hidden');
+      document.getElementById('adminSatLabel').textContent = `토요일(${weekInfo.satLabel}) 근무`;
+      document.getElementById('adminSunLabel').textContent = `일요일(${weekInfo.sunLabel}) 근무`;
+
+      let satCount = 0;
+      let sunCount = 0;
+      const tbody = document.getElementById('adminTableBody');
+      tbody.innerHTML = '';
+
+      list.forEach((row) => {
+        if (row.sat === '근무') satCount++;
+        if (row.sun === '근무') sunCount++;
+
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td><strong>${row.name}</strong></td>
+          <td><span class="pill ${row.sat === '근무' ? 'work' : 'off'}">${row.sat}</span></td>
+          <td><span class="pill ${row.sun === '근무' ? 'work' : 'off'}">${row.sun}</span></td>
+          <td style="font-size:12px;color:#64748B;">${row.submitted ? '제출완료' : '기본값'}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      document.getElementById('adminSatCount').textContent = `${satCount}명`;
+      document.getElementById('adminSunCount').textContent = `${sunCount}명`;
+    }
+
+    function logout() {
+      currentUser = { id: '', pw: '' };
+      document.getElementById('inputId').value = '';
+      document.getElementById('inputPw').value = '';
+      document.getElementById('saveMsg').textContent = '';
+      document.getElementById('userView').classList.add('hidden');
+      document.getElementById('adminView').classList.add('hidden');
+      document.getElementById('logoutBtn').classList.add('hidden');
+      document.getElementById('loginView').classLIst.remove('hidden');
+      document.getElementById('headerSub').textContent = '로그인하여 이번 주 근무 여부를 선택하세요';
+    }
+  </script>
+</body>
+</html>
