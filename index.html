@@ -3,7 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>주말 근무 확인</title>
+  <title>P4 복합동 안전팀 Dashboard</title>
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#1B2A4A" />
+  <!-- 아이폰(iOS Safari) 앱 실행 지원 -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="P4 안전팀" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
   <style>
     :root {
       --navy-dark: #111D35;
@@ -484,8 +491,8 @@
   <div class="card">
     <div class="header">
       <div>
-        <h1>주말 근무 확인</h1>
-        <div class="sub" id="headerSub">로그인하여 이번 주 근무 여부를 선택하세요</div>
+        <h1>P4 복합동 안전팀 Dashboard</h1>
+        <div class="sub" id="headerSub">시스템 이용에 어려움이 있다면 안전기획팀에 문의 바랍니다.</div>
       </div>
       <button id="logoutBtn" class="logout-btn hidden" onclick="logout()">로그아웃</button>
     </div>
@@ -1136,6 +1143,13 @@
         }
       }
     });
+
+    // PWA 서비스 워커 등록
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
   </script>
 </body>
 </html>
