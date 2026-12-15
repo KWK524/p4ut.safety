@@ -381,7 +381,7 @@
       <!-- 추가 기능: 날짜 추가 섹션 -->
       <hr class="admin-divider" />
       <h2 class="section-title">날짜 추가 (공휴일 등)</h2>
-      <p class="section-desc">선택한 평일은 해당 주 월~목요일에만 근무 여부 선택 화면에 표시됩니다. (토·일 제외)</p>
+      <p class="section-desc">선택한 날짜는 근무 여부 선택 화면에 표시됩니다.</p>
 
       <div class="cal-box">
         <div class="cal-header">
@@ -703,10 +703,9 @@
         btn.className = 'cal-day' + (selectedExtraDates.has(dateStr) ? ' selected' : '');
         btn.textContent = day;
 
-        // 과거 날짜이거나 토/일요일은 선택 불가
+        // 변경 후 (과거 날짜만 제외, 주말 포함 모든 날짜 선택 가능)
         const isPast = (dateStr < todayKeyStr);
-        const isWeekend = (dow === 0 || dow === 6);
-        if (isPast || isWeekend) {
+        if (isPast) {
           btn.disabled = true;
         } else {
           btn.onclick = () => {
