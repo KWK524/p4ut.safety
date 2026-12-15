@@ -91,17 +91,68 @@
     .btn-primary:hover { background: var(--navy-accent); }
     .btn-primary:disabled { background: #94A3B8; cursor: not-allowed; }
 
-    /* 알림 배너 */
-    .notice {
-      padding: 12px 14px;
-      border-radius: 10px;
-      font-size: 13px;
+    /* 주간일정 공지 바 (이용자/어드민 공통) */
+    .weekly-notice-section {
       margin-bottom: 18px;
-      text-align: center;
-      font-weight: 600;
     }
-    .notice.open { background: #E0E7FF; color: var(--navy-main); }
-    .notice.closed { background: #FEE2E2; color: #B91C1C; }
+    .weekly-notice-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--navy-main);
+      margin: 0 0 8px 2px;
+    }
+    .weekly-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .weekly-bar {
+      display: flex;
+      align-items: stretch;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      min-height: 36px;
+      background: #FFFFFF;
+    }
+    .weekly-day {
+      width: 68px;
+      flex-shrink: 0;
+      background: var(--navy-main);
+      color: #FFFFFF;
+      font-size: 12px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 6px 4px;
+    }
+    .weekly-content {
+      flex: 1;
+      padding: 8px 12px;
+      font-size: 13px;
+      color: #1E293B;
+      background: #F8FAFC;
+      display: flex;
+      align-items: center;
+      word-break: break-word;
+    }
+    .weekly-content.empty {
+      color: #94A3B8;
+    }
+    .weekly-input {
+      flex: 1;
+      width: 100%;
+      border: none;
+      outline: none;
+      padding: 8px 12px;
+      font-size: 13px;
+      color: #1E293B;
+      background: #FFFFFF;
+    }
+    .weekly-input:focus {
+      background: #EEF2FF;
+    }
 
     /* 기본 2x2 주말 근무 표 */
     .weekend-table {
@@ -322,7 +373,7 @@
     .pill.work { background: var(--navy-main); color: #FFFFFF; }
     .pill.off { background: var(--off-bg); color: var(--off-text); }
 
-    /* 어드민 날짜 추가 섹션 */
+    /* 어드민 하단 섹션 공통 */
     .admin-divider {
       border: none;
       border-top: 2px dashed var(--border);
@@ -448,7 +499,11 @@
 
     <!-- 2. 직원 화면 -->
     <div id="userView" class="body hidden">
-      <div id="timeNotice" class="notice"></div>
+      <!-- 주간일정 공지 칸 (기존 입력가능 배너 대체) -->
+      <div class="weekly-notice-section">
+        <div class="weekly-notice-title">주간일정 공지</div>
+        <div id="userWeeklyList" class="weekly-list"></div>
+      </div>
 
       <!-- 기본 주말 2x2 표 -->
       <table class="weekend-table">
@@ -490,9 +545,10 @@
 
     <!-- 3. 관리자 화면 -->
     <div id="adminView" class="body hidden">
-      <!-- 인원 집계 영역 (주말 크게 + 추가날짜 바 형식 작게) -->
+      <!-- 인원 집계 영역 -->
       <div class="summary-wrapper" id="adminSummaryBar"></div>
 
+      <!-- 사람별 출근 여부 표 -->
       <div class="table-wrap">
         <table class="admin-table">
           <thead>
@@ -518,18 +574,27 @@
 
       <button id="saveDatesBtn" class="btn-primary" onclick="handleSaveExtraDates()">추가 날짜 저장</button>
       <div id="extraDateMsg" class="msg"></div>
+
+      <!-- 주간일정 공지 입력 섹션 -->
+      <hr class="admin-divider" />
+      <h2 class="section-title">주간일정 공지 입력</h2>
+      <p class="section-desc">이번 주 월~일 일정을 입력하세요. 매주 월요일 자정에 자동 초기화됩니다.</p>
+
+      <div id="adminWeeklyList" class="weekly-list" style="margin-bottom: 14px;"></div>
+      <button id="saveWeeklyBtn" class="btn-primary" onclick="handleSaveWeeklySchedule()">주간일정 저장</button>
+      <div id="weeklyMsg" class="msg"></div>
     </div>
   </div>
 
   <script>
     // ★ 여기에 Google Apps Script 웹 앱 URL을 붙여넣으세요 ★
-    const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbw6t8qG5TvIVDzqubB8UAvX6IatrAHdYTFEbpZqH2cAzBjHeAxGVzWDwQxSPdVv3vBN/exec';
+    const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzsV1N8h3JkxCdinBzcHZ4pNboL7It1kASUBkp5Wkydc-iZEFNBIhZ1fQY8jrrJtzAv/exec';
 
     let currentUser = { id: '', pw: '' };
     let activeExtraDates = [];
     let adminPollTimer = null;
 
-    // 어드민 달력 상태
+    // 어드민 달력 & 주간일정 상태
     let selectedExtraDates = new Set();
     let calYear = 0;
     let calMonth = 0;
@@ -537,6 +602,8 @@
     let minMonth = 0;
     let todayKeyStr = '';
     let calendarInitialized = false;
+    let weeklyInitialized = false;
+    let currentAdminWeekKey = '';
 
     document.getElementById('inputPw').addEventListener('keydown', (e) => {
       if (e.key === 'Enter') handleLogin();
@@ -618,6 +685,30 @@
       document.getElementById('satDate').textContent = `(${weekInfo.satLabel})`;
       document.getElementById('sunDate').textContent = `(${weekInfo.sunLabel})`;
 
+      // 주간일정 공지 7줄 렌더링
+      const weeklyList = document.getElementById('userWeeklyList');
+      weeklyList.innerHTML = '';
+      const weekDays = weekInfo.weekDays || ['월', '화', '수', '목', '금', '토', '일'];
+      const weeklySchedule = weekInfo.weeklySchedule || ['', '', '', '', '', '', ''];
+
+      for (let i = 0; i < 7; i++) {
+        const bar = document.createElement('div');
+        bar.className = 'weekly-bar';
+
+        const dayBox = document.createElement('div');
+        dayBox.className = 'weekly-day';
+        dayBox.textContent = weekDays[i];
+
+        const contentBox = document.createElement('div');
+        const text = (weeklySchedule[i] || '').trim();
+        contentBox.className = 'weekly-content' + (text ? '' : ' empty');
+        contentBox.textContent = text;
+
+        bar.appendChild(dayBox);
+        bar.appendChild(contentBox);
+        weeklyList.appendChild(bar);
+      }
+
       const satToggle = document.getElementById('toggle_sat');
       const sunToggle = document.getElementById('toggle_sun');
       satToggle.checked = (sat === '근무');
@@ -657,15 +748,12 @@
       }
 
       const saveBtn = document.getElementById('saveBtn');
-      const notice = document.getElementById('timeNotice');
       if (weekInfo.isOpen) {
-        notice.className = 'notice open';
-        notice.textContent = '입력 가능 (매주 월 06:30 ~ 목 13:00)';
         saveBtn.disabled = false;
+        saveBtn.textContent = '저장하기';
       } else {
-        notice.className = 'notice closed';
-        notice.textContent = '입력 마감 (매주 월 06:30 ~ 목 13:00에만 수정 가능)';
         saveBtn.disabled = true;
+        saveBtn.textContent = '입력 마감 (월 06:30 ~ 목 13:00)';
       }
     }
 
@@ -719,7 +807,7 @@
     }
 
     // 관리자 화면 렌더링
-    function renderAdmin(data, initCalendar) {
+    function renderAdmin(data, initEditableSections) {
       const { weekInfo, list } = data;
       const extras = weekInfo.activeExtraDates || [];
 
@@ -765,13 +853,12 @@
       }
       summaryBar.innerHTML = summaryHtml;
 
-      // 이번 주 토/일 날짜 키 계산 (weekInfo.weekKey = 이번 주 토요일 YYYY-MM-DD)
+      // 사람별 출근 여부 표: 이번 주 토·일 + 추가 날짜를 날짜순(오름차순)으로 정렬
       const satKey = weekInfo.weekKey;
       const [sy, sm, sd] = satKey.split('-').map(Number);
       const sunObj = new Date(sy, sm - 1, sd + 1);
       const sunKey = `${sunObj.getFullYear()}-${String(sunObj.getMonth() + 1).padStart(2, '0')}-${String(sunObj.getDate()).padStart(2, '0')}`;
 
-      // 토·일 + 추가 날짜를 날짜순(오름차순)으로 정렬
       const tableCols = [
         { date: satKey, label: `${weekInfo.satLabel}(토)`, type: 'sat' },
         { date: sunKey, label: `${weekInfo.sunLabel}(일)`, type: 'sun' }
@@ -808,8 +895,8 @@
         tbody.appendChild(tr);
       });
 
-      // 달력은 최초 로그인 시 기기 현재 날짜 기준으로 이번 달 고정
-      if (initCalendar || !calendarInitialized) {
+      // 달력 초기화 (최초 로그인 시에만)
+      if (initEditableSections || !calendarInitialized) {
         const now = new Date();
         minYear = now.getFullYear();
         minMonth = now.getMonth();
@@ -820,9 +907,74 @@
         calendarInitialized = true;
         renderCalendar();
       }
+
+      // 주간일정 입력란 초기화 (최초 로그인 시 또는 월요일 자정이 지나 주차가 바뀌었을 때만)
+      if (initEditableSections || !weeklyInitialized || currentAdminWeekKey !== weekInfo.weekKey) {
+        currentAdminWeekKey = weekInfo.weekKey;
+        weeklyInitialized = true;
+        renderAdminWeeklyInputs(weekInfo.weekDays || [], weekInfo.weeklySchedule || []);
+      }
     }
 
-    // 달력 렌더링 (이번 달부터 미래로만 이동, 과거 날짜만 제외, 주말 선택 가능)
+    // 어드민 주간일정 입력 바 7줄 렌더링
+    function renderAdminWeeklyInputs(weekDays, weeklySchedule) {
+      const container = document.getElementById('adminWeeklyList');
+      container.innerHTML = '';
+
+      for (let i = 0; i < 7; i++) {
+        const bar = document.createElement('div');
+        bar.className = 'weekly-bar';
+
+        const dayBox = document.createElement('div');
+        dayBox.className = 'weekly-day';
+        dayBox.textContent = weekDays[i] || '';
+
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.id = `weeklyInput_${i}`;
+        input.className = 'weekly-input';
+        input.placeholder = '일정 내용 입력';
+        input.value = weeklySchedule[i] || '';
+
+        bar.appendChild(dayBox);
+        bar.appendChild(input);
+        container.appendChild(bar);
+      }
+    }
+
+    async function handleSaveWeeklySchedule() {
+      const btn = document.getElementById('saveWeeklyBtn');
+      const msg = document.getElementById('weeklyMsg');
+
+      const schedule = [];
+      for (let i = 0; i < 7; i++) {
+        const el = document.getElementById(`weeklyInput_${i}`);
+        schedule.push(el ? el.value.trim() : '');
+      }
+
+      btn.disabled = true;
+      btn.textContent = '저장 중...';
+      msg.textContent = '';
+
+      try {
+        const data = await callApi({
+          action: 'saveWeeklySchedule',
+          id: currentUser.id,
+          pw: currentUser.pw,
+          schedule
+        });
+        msg.className = data.ok ? 'msg ok' : 'msg err';
+        msg.textContent = data.message;
+      } catch (err) {
+        msg.className = 'msg err';
+        msg.textContent = '주간일정 저장 중 오류가 발생했습니다.';
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '주간일정 저장';
+      }
+    }
+
+    // 달력 렌더링
     function renderCalendar() {
       document.getElementById('calMonthLabel').textContent = `${calYear}년 ${calMonth + 1}월`;
       document.getElementById('calPrevBtn').disabled = (calYear === minYear && calMonth === minMonth);
