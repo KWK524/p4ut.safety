@@ -131,10 +131,12 @@
       flex: 1;
       padding: 8px 12px;
       font-size: 13px;
+      line-height: 1.5;
       color: #1E293B;
       background: #F8FAFC;
       display: flex;
       align-items: center;
+      white-space: pre-wrap;
       word-break: break-word;
     }
     .weekly-content.empty {
@@ -143,12 +145,17 @@
     .weekly-input {
       flex: 1;
       width: 100%;
+      min-height: 36px;
       border: none;
       outline: none;
       padding: 8px 12px;
       font-size: 13px;
+      line-height: 1.5;
       color: #1E293B;
       background: #FFFFFF;
+      resize: none;
+      overflow: hidden;
+      display: block;
     }
     .weekly-input:focus {
       background: #EEF2FF;
@@ -373,7 +380,7 @@
     .pill.work { background: var(--navy-main); color: #FFFFFF; }
     .pill.off { background: var(--off-bg); color: var(--off-text); }
 
-    /* 어드민 하단 섹션 공통 */
+    /* 어드민 섹션 공통 */
     .admin-divider {
       border: none;
       border-top: 2px dashed var(--border);
@@ -499,7 +506,7 @@
 
     <!-- 2. 직원 화면 -->
     <div id="userView" class="body hidden">
-      <!-- 주간일정 공지 칸 (기존 입력가능 배너 대체) -->
+      <!-- 주간일정 공지 칸 -->
       <div class="weekly-notice-section">
         <div class="weekly-notice-title">주간일정 공지</div>
         <div id="userWeeklyList" class="weekly-list"></div>
@@ -545,6 +552,16 @@
 
     <!-- 3. 관리자 화면 -->
     <div id="adminView" class="body hidden">
+      <!-- 최상단: 주간일정 공지 입력 섹션 -->
+      <h2 class="section-title">주간일정 공지 입력</h2>
+      <p class="section-desc">이번 주 월~일 일정을 입력하세요. (줄바꿈 가능, 매주 월요일 자정 자동 초기화)</p>
+
+      <div id="adminWeeklyList" class="weekly-list" style="margin-bottom: 14px;"></div>
+      <button id="saveWeeklyBtn" class="btn-primary" onclick="handleSaveWeeklySchedule()">주간일정 저장</button>
+      <div id="weeklyMsg" class="msg"></div>
+
+      <hr class="admin-divider" />
+
       <!-- 인원 집계 영역 -->
       <div class="summary-wrapper" id="adminSummaryBar"></div>
 
@@ -574,15 +591,6 @@
 
       <button id="saveDatesBtn" class="btn-primary" onclick="handleSaveExtraDates()">추가 날짜 저장</button>
       <div id="extraDateMsg" class="msg"></div>
-
-      <!-- 주간일정 공지 입력 섹션 -->
-      <hr class="admin-divider" />
-      <h2 class="section-title">주간일정 공지 입력</h2>
-      <p class="section-desc">이번 주 월~일 일정을 입력하세요. 매주 월요일 자정에 자동 초기화됩니다.</p>
-
-      <div id="adminWeeklyList" class="weekly-list" style="margin-bottom: 14px;"></div>
-      <button id="saveWeeklyBtn" class="btn-primary" onclick="handleSaveWeeklySchedule()">주간일정 저장</button>
-      <div id="weeklyMsg" class="msg"></div>
     </div>
   </div>
 
@@ -916,7 +924,13 @@
       }
     }
 
-    // 어드민 주간일정 입력 바 7줄 렌더링
+    // textarea 높이 자동 조절
+    function autoResizeTextarea(el) {
+      el.style.height = 'auto';
+      el.style.height = el.scrollHeight + 'px';
+    }
+
+    // 어드민 주간일정 입력 바 7줄 렌더링 (줄바꿈 허용)
     function renderAdminWeeklyInputs(weekDays, weeklySchedule) {
       const container = document.getElementById('adminWeeklyList');
       container.innerHTML = '';
@@ -929,16 +943,19 @@
         dayBox.className = 'weekly-day';
         dayBox.textContent = weekDays[i] || '';
 
-        const input = document.createElement('input');
-        input.type = 'text';
-        input.id = `weeklyInput_${i}`;
-        input.className = 'weekly-input';
-        input.placeholder = '일정 내용 입력';
-        input.value = weeklySchedule[i] || '';
+        const textarea = document.createElement('textarea');
+        textarea.id = `weeklyInput_${i}`;
+        textarea.className = 'weekly-input';
+        textarea.rows = 1;
+        textarea.placeholder = '일정 내용 입력';
+        textarea.value = weeklySchedule[i] || '';
+        textarea.addEventListener('input', () => autoResizeTextarea(textarea));
 
         bar.appendChild(dayBox);
-        bar.appendChild(input);
+        bar.appendChild(textarea);
         container.appendChild(bar);
+
+        requestAnimationFrame(() => autoResizeTextarea(textarea));
       }
     }
 
