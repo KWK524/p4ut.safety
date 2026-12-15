@@ -765,25 +765,44 @@
       }
       summaryBar.innerHTML = summaryHtml;
 
+      // 이번 주 토/일 날짜 키 계산 (weekInfo.weekKey = 이번 주 토요일 YYYY-MM-DD)
+      const satKey = weekInfo.weekKey;
+      const [sy, sm, sd] = satKey.split('-').map(Number);
+      const sunObj = new Date(sy, sm - 1, sd + 1);
+      const sunKey = `${sunObj.getFullYear()}-${String(sunObj.getMonth() + 1).padStart(2, '0')}-${String(sunObj.getDate()).padStart(2, '0')}`;
+
+      // 토·일 + 추가 날짜를 날짜순(오름차순)으로 정렬
+      const tableCols = [
+        { date: satKey, label: `${weekInfo.satLabel}(토)`, type: 'sat' },
+        { date: sunKey, label: `${weekInfo.sunLabel}(일)`, type: 'sun' }
+      ];
+      extras.forEach((ed) => {
+        if (ed.date !== satKey && ed.date !== sunKey) {
+          tableCols.push({ date: ed.date, label: ed.label, type: 'extra' });
+        }
+      });
+      tableCols.sort((a, b) => a.date.localeCompare(b.date));
+
       const headRow = document.getElementById('adminTableHead');
       headRow.innerHTML = `<th>이름</th>` +
-        extras.map(ed => `<th>${ed.label}</th>`).join('') +
-        `<th>토요일</th><th>일요일</th><th>상태</th>`;
+        tableCols.map(col => `<th>${col.label}</th>`).join('') +
+        `<th>상태</th>`;
 
       const tbody = document.getElementById('adminTableBody');
       tbody.innerHTML = '';
       list.forEach((row) => {
-        const extraCells = extras.map((ed) => {
-          const val = (row.extra && row.extra[ed.date]) || '근무';
+        const dateCells = tableCols.map((col) => {
+          let val;
+          if (col.type === 'sat') val = row.sat;
+          else if (col.type === 'sun') val = row.sun;
+          else val = (row.extra && row.extra[col.date]) || '근무';
           return `<td><span class="pill ${val === '근무' ? 'work' : 'off'}">${val}</span></td>`;
         }).join('');
 
         const tr = document.createElement('tr');
         tr.innerHTML = `
           <td><strong>${row.name}</strong></td>
-          ${extraCells}
-          <td><span class="pill ${row.sat === '근무' ? 'work' : 'off'}">${row.sat}</span></td>
-          <td><span class="pill ${row.sun === '근무' ? 'work' : 'off'}">${row.sun}</span></td>
+          ${dateCells}
           <td style="font-size:12px;color:#64748B;">${row.submitted ? '제출완료' : '기본값'}</td>
         `;
         tbody.appendChild(tr);
