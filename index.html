@@ -103,7 +103,7 @@
     .notice.open { background: #E0E7FF; color: var(--navy-main); }
     .notice.closed { background: #FEE2E2; color: #B91C1C; }
 
-    /* 근무 표 (기본 2x2, 추가 날짜 있으면 유동 확장) */
+    /* 기본 2x2 주말 근무 표 */
     .weekend-table {
       width: 100%;
       border-collapse: separate;
@@ -111,20 +111,22 @@
       border: 1.5px solid var(--navy-main);
       border-radius: 12px;
       overflow: hidden;
-      margin-bottom: 20px;
+      margin-bottom: 18px;
       table-layout: fixed;
     }
     .weekend-table th {
+      width: 50%;
       background: var(--navy-main);
       color: #FFFFFF;
-      padding: 14px 6px;
-      font-size: 15px;
+      padding: 14px 10px;
+      font-size: 16px;
       font-weight: 700;
       border-right: 1px solid rgba(255,255,255,0.2);
     }
     .weekend-table th:last-child { border-right: none; }
     .weekend-table td {
-      padding: 26px 8px;
+      width: 50%;
+      padding: 28px 12px;
       text-align: center;
       vertical-align: middle;
       transition: background 0.25s, color 0.25s;
@@ -137,22 +139,22 @@
 
     .status-badge {
       display: inline-block;
-      padding: 6px 14px;
+      padding: 6px 18px;
       border-radius: 999px;
-      font-size: 16px;
+      font-size: 18px;
       font-weight: 800;
-      margin-bottom: 14px;
+      margin-bottom: 16px;
       transition: all 0.25s;
     }
     .cell-work .status-badge { background: var(--work-bg); color: var(--work-text); }
     .cell-off .status-badge { background: var(--off-bg); color: var(--off-text); }
 
-    /* 토글 스위치 */
+    /* 토글 스위치 (기본 크기) */
     .switch {
       position: relative;
       display: inline-block;
-      width: 56px;
-      height: 30px;
+      width: 60px;
+      height: 32px;
     }
     .switch input { opacity: 0; width: 0; height: 0; }
     .slider {
@@ -161,13 +163,13 @@
       inset: 0;
       background-color: #CBD5E1;
       transition: 0.25s;
-      border-radius: 30px;
+      border-radius: 32px;
     }
     .slider:before {
       position: absolute;
       content: "";
-      height: 22px;
-      width: 22px;
+      height: 24px;
+      width: 24px;
       left: 4px;
       bottom: 4px;
       background-color: white;
@@ -176,8 +178,63 @@
       box-shadow: 0 2px 4px rgba(0,0,0,0.2);
     }
     input:checked + .slider { background-color: var(--navy-main); }
-    input:checked + .slider:before { transform: translateX(26px); }
+    input:checked + .slider:before { transform: translateX(28px); }
     input:disabled + .slider { opacity: 0.5; cursor: not-allowed; }
+
+    /* 추가 날짜 컴팩트 UI (주말 표보다 작게) */
+    .extra-section {
+      margin-bottom: 20px;
+    }
+    .extra-section-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--navy-main);
+      margin: 0 0 8px 2px;
+    }
+    .extra-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .extra-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      transition: background 0.25s, border-color 0.25s;
+    }
+    .extra-row.cell-work {
+      border-color: var(--navy-main);
+    }
+    .extra-date-label {
+      font-size: 14px;
+      font-weight: 700;
+    }
+    .extra-controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .status-badge.sm {
+      padding: 3px 10px;
+      font-size: 12px;
+      margin-bottom: 0;
+    }
+    .switch.sm {
+      width: 44px;
+      height: 24px;
+    }
+    .switch.sm .slider:before {
+      height: 18px;
+      width: 18px;
+      left: 3px;
+      bottom: 3px;
+    }
+    .switch.sm input:checked + .slider:before {
+      transform: translateX(20px);
+    }
 
     /* 관리자 요약 & 테이블 */
     .summary-bar {
@@ -352,14 +409,39 @@
     <div id="userView" class="body hidden">
       <div id="timeNotice" class="notice"></div>
 
+      <!-- 기본 주말 2x2 표 -->
       <table class="weekend-table">
         <thead>
-          <tr id="userTableHead"></tr>
+          <tr>
+            <th>토요일 <span id="satDate"></span></th>
+            <th>일요일 <span id="sunDate"></span></th>
+          </tr>
         </thead>
         <tbody>
-          <tr id="userTableBody"></tr>
+          <tr>
+            <td id="cell_sat" class="cell-work">
+              <div id="text_sat" class="status-badge">근무</div><br />
+              <label class="switch">
+                <input type="checkbox" id="toggle_sat" checked onchange="updateCellUI('sat', false)" />
+                <span class="slider"></span>
+              </label>
+            </td>
+            <td id="cell_sun" class="cell-off">
+              <div id="text_sun" class="status-badge">휴무</div><br />
+              <label class="switch">
+                <input type="checkbox" id="toggle_sun" onchange="updateCellUI('sun', false)" />
+                <span class="slider"></span>
+              </label>
+            </td>
+          </tr>
         </tbody>
       </table>
+
+      <!-- 추가 날짜 개별 선택 영역 (추가 날짜가 있을 때만 표시) -->
+      <div id="extraDatesSection" class="extra-section hidden">
+        <div class="extra-section-title">추가 근무일 선택</div>
+        <div id="extraDatesList" class="extra-list"></div>
+      </div>
 
       <button id="saveBtn" class="btn-primary" onclick="handleSave()">저장하기</button>
       <div id="saveMsg" class="msg"></div>
@@ -378,10 +460,10 @@
         </table>
       </div>
 
-      <!-- 추가 기능: 날짜 추가 섹션 -->
+      <!-- 날짜 추가 섹션 -->
       <hr class="admin-divider" />
       <h2 class="section-title">날짜 추가 (공휴일 등)</h2>
-      <p class="section-desc">선택한 날짜는 근무 여부 선택 화면에 표시됩니다.</p>
+      <p class="section-desc">선택한 날짜는 해당 주 월~목요일에만 근무 여부 선택 화면에 표시됩니다.</p>
 
       <div class="cal-box">
         <div class="cal-header">
@@ -399,16 +481,16 @@
 
   <script>
     // ★ 여기에 Google Apps Script 웹 앱 URL을 붙여넣으세요 ★
-    const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzYm_Se7gZuVsxndOsVNMP2edxY9UBwJ27J2Mwcr0BZSTmivbVHp17K42Nz2vKYpsMH/exec';
+    const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbw6t8qG5TvIVDzqubB8UAvX6IatrAHdYTFEbpZqH2cAzBjHeAxGVzWDwQxSPdVv3vBN/exec';
 
     let currentUser = { id: '', pw: '' };
-    let activeExtraDates = []; // 직원 화면 저장용
+    let activeExtraDates = [];
     let adminPollTimer = null;
 
     // 어드민 달력 상태
     let selectedExtraDates = new Set();
     let calYear = 0;
-    let calMonth = 0; // 0~11
+    let calMonth = 0;
     let minYear = 0;
     let minMonth = 0;
     let todayKeyStr = '';
@@ -470,7 +552,7 @@
       }
     }
 
-    // 어드민 10초 자동 갱신 (UI 표시 없음, 달력 선택 상태는 유지)
+    // 어드민 10초 자동 갱신 (UI 표시 없음)
     function startAdminAutoRefresh() {
       if (adminPollTimer) clearInterval(adminPollTimer);
       adminPollTimer = setInterval(async () => {
@@ -480,54 +562,57 @@
           if (data.ok && data.role === 'admin') {
             renderAdmin(data, false);
           }
-        } catch (e) {
-          // 백그라운드 갱신 실패는 조용히 무시
-        }
+        } catch (e) {}
       }, 10000);
     }
 
-    // 직원 화면 렌더링 (추가 날짜 없으면 기존 토/일 2x2 그대로 표시)
+    // 직원 화면 렌더링
     function renderUser(data) {
       const { name, sat, sun, extra = {}, weekInfo } = data;
       activeExtraDates = weekInfo.activeExtraDates || [];
 
       document.getElementById('headerSub').textContent = `${name}님 환영합니다`;
       document.getElementById('userView').classList.remove('hidden');
+      document.getElementById('satDate').textContent = `(${weekInfo.satLabel})`;
+      document.getElementById('sunDate').textContent = `(${weekInfo.sunLabel})`;
 
-      const headRow = document.getElementById('userTableHead');
-      const bodyRow = document.getElementById('userTableBody');
-      headRow.innerHTML = '';
-      bodyRow.innerHTML = '';
+      const satToggle = document.getElementById('toggle_sat');
+      const sunToggle = document.getElementById('toggle_sun');
+      satToggle.checked = (sat === '근무');
+      sunToggle.checked = (sun === '근무');
+      satToggle.disabled = !weekInfo.isOpen;
+      sunToggle.disabled = !weekInfo.isOpen;
+      updateCellUI('sat', false);
+      updateCellUI('sun', false);
 
-      // 표시할 날짜 컬럼 구성: (추가 날짜들) + 토요일 + 일요일
-      const columns = [];
-      activeExtraDates.forEach((ed) => {
-        columns.push({
-          key: `extra_${ed.date}`,
-          label: ed.label,
-          checked: (extra[ed.date] === '근무')
+      // 추가 날짜가 있으면 아래에 작은 개별 토글 리스트 표시
+      const extraSection = document.getElementById('extraDatesSection');
+      const extraList = document.getElementById('extraDatesList');
+      extraList.innerHTML = '';
+
+      if (activeExtraDates.length > 0) {
+        extraSection.classList.remove('hidden');
+        activeExtraDates.forEach((ed) => {
+          const isWork = (extra[ed.date] === '근무');
+          const key = `extra_${ed.date}`;
+          const row = document.createElement('div');
+          row.id = `cell_${key}`;
+          row.className = `extra-row ${isWork ? 'cell-work' : 'cell-off'}`;
+          row.innerHTML = `
+            <span class="extra-date-label">${ed.label}</span>
+            <div class="extra-controls">
+              <span id="text_${key}" class="status-badge sm">${isWork ? '근무' : '휴무'}</span>
+              <label class="switch sm">
+                <input type="checkbox" id="toggle_${key}" ${isWork ? 'checked' : ''} ${weekInfo.isOpen ? '' : 'disabled'} onchange="updateCellUI('${key}', true)" />
+                <span class="slider"></span>
+              </label>
+            </div>
+          `;
+          extraList.appendChild(row);
         });
-      });
-      columns.push({ key: 'sat', label: `토요일 (${weekInfo.satLabel})`, checked: (sat === '근무') });
-      columns.push({ key: 'sun', label: `일요일 (${weekInfo.sunLabel})`, checked: (sun === '근무') });
-
-      columns.forEach((col) => {
-        const th = document.createElement('th');
-        th.textContent = col.label;
-        headRow.appendChild(th);
-
-        const td = document.createElement('td');
-        td.id = `cell_${col.key}`;
-        td.className = col.checked ? 'cell-work' : 'cell-off';
-        td.innerHTML = `
-          <div id="text_${col.key}" class="status-badge">${col.checked ? '근무' : '휴무'}</div><br />
-          <label class="switch">
-            <input type="checkbox" id="toggle_${col.key}" ${col.checked ? 'checked' : ''} ${weekInfo.isOpen ? '' : 'disabled'} onchange="updateCellUI('${col.key}')" />
-            <span class="slider"></span>
-          </label>
-        `;
-        bodyRow.appendChild(td);
-      });
+      } else {
+        extraSection.classList.add('hidden');
+      }
 
       const saveBtn = document.getElementById('saveBtn');
       const notice = document.getElementById('timeNotice');
@@ -542,11 +627,16 @@
       }
     }
 
-    function updateCellUI(key) {
+    function updateCellUI(key, isExtra) {
       const isWork = document.getElementById(`toggle_${key}`).checked;
       const cell = document.getElementById(`cell_${key}`);
       const text = document.getElementById(`text_${key}`);
-      cell.className = isWork ? 'cell-work' : 'cell-off';
+
+      if (isExtra) {
+        cell.className = `extra-row ${isWork ? 'cell-work' : 'cell-off'}`;
+      } else {
+        cell.className = isWork ? 'cell-work' : 'cell-off';
+      }
       text.textContent = isWork ? '근무' : '휴무';
     }
 
@@ -594,7 +684,6 @@
       document.getElementById('headerSub').textContent = `관리자 모드 (${weekInfo.satLabel} ~ ${weekInfo.sunLabel})`;
       document.getElementById('adminView').classList.remove('hidden');
 
-      // 집계 계산
       let satCount = 0;
       let sunCount = 0;
       const extraCounts = {};
@@ -608,7 +697,6 @@
         });
       });
 
-      // 요약 바 렌더링
       const summaryBar = document.getElementById('adminSummaryBar');
       summaryBar.innerHTML = '';
       extras.forEach((ed) => {
@@ -628,18 +716,16 @@
           <div class="count">${sunCount}명</div>
         </div>`;
 
-      // 테이블 헤더 렌더링
       const headRow = document.getElementById('adminTableHead');
       headRow.innerHTML = `<th>이름</th>` +
         extras.map(ed => `<th>${ed.label}</th>`).join('') +
         `<th>토요일</th><th>일요일</th><th>상태</th>`;
 
-      // 테이블 바디 렌더링
       const tbody = document.getElementById('adminTableBody');
       tbody.innerHTML = '';
       list.forEach((row) => {
         const extraCells = extras.map((ed) => {
-          const val = (row.extra && row.extra[ed.date]) || '휴무';
+          const val = (row.extra && row.extra[ed.date]) || '근무';
           return `<td><span class="pill ${val === '근무' ? 'work' : 'off'}">${val}</span></td>`;
         }).join('');
 
@@ -654,11 +740,11 @@
         tbody.appendChild(tr);
       });
 
-      // 달력은 최초 로그인 시에만 초기화 (현재 기기 날짜 기준으로 이번 달 고정)
+      // 달력은 최초 로그인 시 기기 현재 날짜 기준으로 이번 달 고정
       if (initCalendar || !calendarInitialized) {
         const now = new Date();
         minYear = now.getFullYear();
-        minMonth = now.getMonth(); // JS 기준 0~11 (이번 달)
+        minMonth = now.getMonth();
         calYear = minYear;
         calMonth = minMonth;
         todayKeyStr = `${minYear}-${String(minMonth + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
@@ -668,7 +754,7 @@
       }
     }
 
-    // 달력 렌더링 (이번 달부터 미래로만 이동 가능, 과거 날짜 및 토·일 비활성화)
+    // 달력 렌더링 (이번 달부터 미래로만 이동, 과거 날짜만 제외, 주말 선택 가능)
     function renderCalendar() {
       document.getElementById('calMonthLabel').textContent = `${calYear}년 ${calMonth + 1}월`;
       document.getElementById('calPrevBtn').disabled = (calYear === minYear && calMonth === minMonth);
@@ -694,8 +780,6 @@
       }
 
       for (let day = 1; day <= lastDate; day++) {
-        const dateObj = new Date(calYear, calMonth, day);
-        const dow = dateObj.getDay();
         const dateStr = `${calYear}-${String(calMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 
         const btn = document.createElement('button');
@@ -703,7 +787,6 @@
         btn.className = 'cal-day' + (selectedExtraDates.has(dateStr) ? ' selected' : '');
         btn.textContent = day;
 
-        // 변경 후 (과거 날짜만 제외, 주말 포함 모든 날짜 선택 가능)
         const isPast = (dateStr < todayKeyStr);
         if (isPast) {
           btn.disabled = true;
@@ -775,7 +858,6 @@
       location.reload();
     }
 
-    // 페이지 접속 시 저장된 로그인 정보가 있으면 자동 로그인 실행
     window.addEventListener('DOMContentLoaded', () => {
       const saved = localStorage.getItem('weekend_auth');
       if (saved) {
