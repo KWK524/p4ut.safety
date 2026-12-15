@@ -654,14 +654,14 @@
         tbody.appendChild(tr);
       });
 
-      // 달력은 최초 로그인 시에만 서버 값으로 초기화 (10초 자동갱신 시 선택 중인 날짜 유지)
+      // 달력은 최초 로그인 시에만 초기화 (현재 기기 날짜 기준으로 이번 달 고정)
       if (initCalendar || !calendarInitialized) {
-        todayKeyStr = weekInfo.todayKey;
-        const [y, m] = todayKeyStr.split('-').map(Number);
-        minYear = y;
-        minMonth = m - 1;
+        const now = new Date();
+        minYear = now.getFullYear();
+        minMonth = now.getMonth(); // JS 기준 0~11 (이번 달)
         calYear = minYear;
         calMonth = minMonth;
+        todayKeyStr = `${minYear}-${String(minMonth + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
         selectedExtraDates = new Set(weekInfo.allExtraDates || []);
         calendarInitialized = true;
         renderCalendar();
