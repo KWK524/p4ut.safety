@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>P4 복합동 안전팀 Dashboard</title>
+  <title>주말 근무 확인</title>
   <style>
     :root {
       --navy-dark: #111D35;
@@ -294,7 +294,7 @@
       transform: translateX(20px);
     }
 
-    /* 관리자 집계 요약 (주말 크게 + 추가날짜 바 형식 작게) */
+    /* 집계 요약 (주말 크게 + 추가날짜 바 형식 작게, 어드민/이용자 공용) */
     .summary-wrapper {
       margin-bottom: 18px;
     }
@@ -351,7 +351,7 @@
       border-radius: 999px;
     }
 
-    /* 관리자 테이블 */
+    /* 출근 현황 테이블 (어드민/이용자 공용) */
     .table-wrap { overflow-x: auto; }
     .admin-table {
       width: 100%;
@@ -380,7 +380,7 @@
     .pill.work { background: var(--navy-main); color: #FFFFFF; }
     .pill.off { background: var(--off-bg); color: var(--off-text); }
 
-    /* 어드민 섹션 공통 */
+    /* 섹션 구분선 및 타이틀 */
     .admin-divider {
       border: none;
       border-top: 2px dashed var(--border);
@@ -390,12 +390,12 @@
       font-size: 16px;
       font-weight: 800;
       color: var(--navy-main);
-      margin: 0 0 6px;
+      margin: 0 0 12px;
     }
     .section-desc {
       font-size: 12px;
       color: #64748B;
-      margin: 0 0 14px;
+      margin: -6px 0 14px;
     }
 
     .cal-box {
@@ -484,8 +484,8 @@
   <div class="card">
     <div class="header">
       <div>
-        <h1>P4 복합동 안전팀 Dashboard</h1>
-        <div class="sub" id="headerSub">로그인이 안되는 경우 기획 담당자에게 문의 바랍니다</div>
+        <h1>주말 근무 확인</h1>
+        <div class="sub" id="headerSub">로그인하여 이번 주 근무 여부를 선택하세요</div>
       </div>
       <button id="logoutBtn" class="logout-btn hidden" onclick="logout()">로그아웃</button>
     </div>
@@ -548,6 +548,19 @@
 
       <button id="saveBtn" class="btn-primary" onclick="handleSave()">저장하기</button>
       <div id="saveMsg" class="msg"></div>
+
+      <!-- 일반 이용자도 볼 수 있는 전체 집계 & 테이블 -->
+      <hr class="admin-divider" />
+      <h2 class="section-title">전체 근무 현황</h2>
+      <div class="summary-wrapper" id="userSummaryBar"></div>
+      <div class="table-wrap">
+        <table class="admin-table">
+          <thead>
+            <tr id="userTableHead"></tr>
+          </thead>
+          <tbody id="userTableBody"></tbody>
+        </table>
+      </div>
     </div>
 
     <!-- 3. 관리자 화면 -->
@@ -683,9 +696,94 @@
       }, 10000);
     }
 
+    // 공통: 인원 집계 + 전체 출근 여부 표 렌더링 (어드민/일반 이용자 공용)
+    function renderStatusBoard(summaryId, headId, bodyId, weekInfo, list) {
+      const extras = weekInfo.activeExtraDates || [];
+      let satCount = 0;
+      let sunCount = 0;
+      const extraCounts = {};
+      extras.forEach(ed => { extraCounts[ed.date] = 0; });
+
+      list.forEach((row) => {
+        if (row.sat === '근무') satCount++;
+        if (row.sun === '근무') sunCount++;
+        extras.forEach((ed) => {
+          if (row.extra && row.extra[ed.date] === '근무') extraCounts[ed.date]++;
+        });
+      });
+
+      // 인원 집계: 이번 주 토·일 크게 + 그 아래 추가 날짜 바 형식 작게
+      const summaryBar = document.getElementById(summaryId);
+      let summaryHtml = `
+        <div class="summary-weekend">
+          <div class="summary-box">
+            <div class="label">토요일 (${weekInfo.satLabel}) 근무</div>
+            <div class="count">${satCount}명</div>
+          </div>
+          <div class="summary-box">
+            <div class="label">일요일 (${weekInfo.sunLabel}) 근무</div>
+            <div class="count">${sunCount}명</div>
+          </div>
+        </div>
+      `;
+
+      if (extras.length > 0) {
+        const extraBarsHtml = extras.map((ed) => `
+          <div class="summary-extra-bar">
+            <span class="label">${ed.label} 근무</span>
+            <span class="count">${extraCounts[ed.date]}명</span>
+          </div>
+        `).join('');
+        summaryHtml += `<div class="summary-extra-list">${extraBarsHtml}</div>`;
+      }
+      summaryBar.innerHTML = summaryHtml;
+
+      // 사람별 출근 여부 표: 이번 주 토·일 + 추가 날짜를 날짜순(오름차순)으로 정렬
+      const satKey = weekInfo.weekKey;
+      const [sy, sm, sd] = satKey.split('-').map(Number);
+      const sunObj = new Date(sy, sm - 1, sd + 1);
+      const sunKey = `${sunObj.getFullYear()}-${String(sunObj.getMonth() + 1).padStart(2, '0')}-${String(sunObj.getDate()).padStart(2, '0')}`;
+
+      const tableCols = [
+        { date: satKey, label: `${weekInfo.satLabel}(토)`, type: 'sat' },
+        { date: sunKey, label: `${weekInfo.sunLabel}(일)`, type: 'sun' }
+      ];
+      extras.forEach((ed) => {
+        if (ed.date !== satKey && ed.date !== sunKey) {
+          tableCols.push({ date: ed.date, label: ed.label, type: 'extra' });
+        }
+      });
+      tableCols.sort((a, b) => a.date.localeCompare(b.date));
+
+      const headRow = document.getElementById(headId);
+      headRow.innerHTML = `<th>이름</th>` +
+        tableCols.map(col => `<th>${col.label}</th>`).join('') +
+        `<th>상태</th>`;
+
+      const tbody = document.getElementById(bodyId);
+      tbody.innerHTML = '';
+      list.forEach((row) => {
+        const dateCells = tableCols.map((col) => {
+          let val;
+          if (col.type === 'sat') val = row.sat;
+          else if (col.type === 'sun') val = row.sun;
+          else val = (row.extra && row.extra[col.date]) || '근무';
+          return `<td><span class="pill ${val === '근무' ? 'work' : 'off'}">${val}</span></td>`;
+        }).join('');
+
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td><strong>${row.name}</strong></td>
+          ${dateCells}
+          <td style="font-size:12px;color:#64748B;">${row.submitted ? '제출완료' : '기본값'}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
     // 직원 화면 렌더링
     function renderUser(data) {
-      const { name, sat, sun, extra = {}, weekInfo } = data;
+      const { name, sat, sun, extra = {}, weekInfo, list = [] } = data;
       activeExtraDates = weekInfo.activeExtraDates || [];
 
       document.getElementById('headerSub').textContent = `${name}님 환영합니다`;
@@ -763,6 +861,9 @@
         saveBtn.disabled = true;
         saveBtn.textContent = '입력 마감 (월 06:30 ~ 목 13:00)';
       }
+
+      // 하단 전체 집계 & 테이블 렌더링
+      renderStatusBoard('userSummaryBar', 'userTableHead', 'userTableBody', weekInfo, list);
     }
 
     function updateCellUI(key, isExtra) {
@@ -805,6 +906,11 @@
         });
         saveMsg.className = data.ok ? 'msg ok' : 'msg err';
         saveMsg.textContent = data.message;
+
+        // 저장 성공 시 하단 전체 집계 & 테이블 즉시 갱신
+        if (data.ok && data.list && data.weekInfo) {
+          renderStatusBoard('userSummaryBar', 'userTableHead', 'userTableBody', data.weekInfo, data.list);
+        }
       } catch (err) {
         saveMsg.className = 'msg err';
         saveMsg.textContent = '저장 중 오류가 발생했습니다.';
@@ -817,91 +923,11 @@
     // 관리자 화면 렌더링
     function renderAdmin(data, initEditableSections) {
       const { weekInfo, list } = data;
-      const extras = weekInfo.activeExtraDates || [];
 
       document.getElementById('headerSub').textContent = `관리자 모드 (${weekInfo.satLabel} ~ ${weekInfo.sunLabel})`;
       document.getElementById('adminView').classList.remove('hidden');
 
-      let satCount = 0;
-      let sunCount = 0;
-      const extraCounts = {};
-      extras.forEach(ed => { extraCounts[ed.date] = 0; });
-
-      list.forEach((row) => {
-        if (row.sat === '근무') satCount++;
-        if (row.sun === '근무') sunCount++;
-        extras.forEach((ed) => {
-          if (row.extra && row.extra[ed.date] === '근무') extraCounts[ed.date]++;
-        });
-      });
-
-      // 인원 집계: 이번 주 토·일 크게 + 그 아래 추가 날짜 바 형식 작게
-      const summaryBar = document.getElementById('adminSummaryBar');
-      let summaryHtml = `
-        <div class="summary-weekend">
-          <div class="summary-box">
-            <div class="label">토요일 (${weekInfo.satLabel}) 근무</div>
-            <div class="count">${satCount}명</div>
-          </div>
-          <div class="summary-box">
-            <div class="label">일요일 (${weekInfo.sunLabel}) 근무</div>
-            <div class="count">${sunCount}명</div>
-          </div>
-        </div>
-      `;
-
-      if (extras.length > 0) {
-        const extraBarsHtml = extras.map((ed) => `
-          <div class="summary-extra-bar">
-            <span class="label">${ed.label} 근무</span>
-            <span class="count">${extraCounts[ed.date]}명</span>
-          </div>
-        `).join('');
-        summaryHtml += `<div class="summary-extra-list">${extraBarsHtml}</div>`;
-      }
-      summaryBar.innerHTML = summaryHtml;
-
-      // 사람별 출근 여부 표: 이번 주 토·일 + 추가 날짜를 날짜순(오름차순)으로 정렬
-      const satKey = weekInfo.weekKey;
-      const [sy, sm, sd] = satKey.split('-').map(Number);
-      const sunObj = new Date(sy, sm - 1, sd + 1);
-      const sunKey = `${sunObj.getFullYear()}-${String(sunObj.getMonth() + 1).padStart(2, '0')}-${String(sunObj.getDate()).padStart(2, '0')}`;
-
-      const tableCols = [
-        { date: satKey, label: `${weekInfo.satLabel}(토)`, type: 'sat' },
-        { date: sunKey, label: `${weekInfo.sunLabel}(일)`, type: 'sun' }
-      ];
-      extras.forEach((ed) => {
-        if (ed.date !== satKey && ed.date !== sunKey) {
-          tableCols.push({ date: ed.date, label: ed.label, type: 'extra' });
-        }
-      });
-      tableCols.sort((a, b) => a.date.localeCompare(b.date));
-
-      const headRow = document.getElementById('adminTableHead');
-      headRow.innerHTML = `<th>이름</th>` +
-        tableCols.map(col => `<th>${col.label}</th>`).join('') +
-        `<th>상태</th>`;
-
-      const tbody = document.getElementById('adminTableBody');
-      tbody.innerHTML = '';
-      list.forEach((row) => {
-        const dateCells = tableCols.map((col) => {
-          let val;
-          if (col.type === 'sat') val = row.sat;
-          else if (col.type === 'sun') val = row.sun;
-          else val = (row.extra && row.extra[col.date]) || '근무';
-          return `<td><span class="pill ${val === '근무' ? 'work' : 'off'}">${val}</span></td>`;
-        }).join('');
-
-        const tr = document.createElement('tr');
-        tr.innerHTML = `
-          <td><strong>${row.name}</strong></td>
-          ${dateCells}
-          <td style="font-size:12px;color:#64748B;">${row.submitted ? '제출완료' : '기본값'}</td>
-        `;
-        tbody.appendChild(tr);
-      });
+      renderStatusBoard('adminSummaryBar', 'adminTableHead', 'adminTableBody', weekInfo, list);
 
       // 달력 초기화 (최초 로그인 시에만)
       if (initEditableSections || !calendarInitialized) {
