@@ -386,6 +386,9 @@
     }
     .pill.work { background: var(--navy-main); color: #FFFFFF; }
     .pill.off { background: var(--off-bg); color: var(--off-text); }
+    .pill.work { background: var(--navy-main); color: #FFFFFF; }
+    .pill.off { background: var(--off-bg); color: var(--off-text); }
+    .pill.unsubmitted { background: #E0F2FE; color: #0284C7; }
 
     /* 섹션 구분선 및 타이틀 */
     .admin-divider {
@@ -764,13 +767,15 @@
 
       const headRow = document.getElementById(headId);
       headRow.innerHTML = `<th>이름</th>` +
-        tableCols.map(col => `<th>${col.label}</th>`).join('') +
-        `<th>상태</th>`;
+        tableCols.map(col => `<th>${col.label}</th>`).join('');
 
       const tbody = document.getElementById(bodyId);
       tbody.innerHTML = '';
       list.forEach((row) => {
         const dateCells = tableCols.map((col) => {
+          if (!row.submitted) {
+            return `<td><span class="pill unsubmitted">미제출</span></td>`;
+          }
           let val;
           if (col.type === 'sat') val = row.sat;
           else if (col.type === 'sun') val = row.sun;
@@ -782,7 +787,6 @@
         tr.innerHTML = `
           <td><strong>${row.name}</strong></td>
           ${dateCells}
-          <td style="font-size:12px;color:#64748B;">${row.submitted ? '제출완료' : '기본값'}</td>
         `;
         tbody.appendChild(tr);
       });
